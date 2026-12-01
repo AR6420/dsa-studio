@@ -33,11 +33,16 @@ function check(id, lang, step, r) {
 for (const t of topics) {
   if (!langs.length || langs.includes('java')) {
     const src = t.code.java;
-    const cls = (src.match(/public\s+(?:final\s+)?class\s+(\w+)/) || [])[1] || 'Main';
+    // File must be named after the public class (if any); run the top-level class that holds main().
+    const pub = (src.match(/^public\s+(?:final\s+)?class\s+(\w+)/m) || [])[1];
+    const mainAt = src.search(/static\s+void\s+main\s*\(/);
+    const tops = [...src.matchAll(/^(?:public\s+)?(?:final\s+)?class\s+(\w+)/gm)].filter((m) => m.index < mainAt);
+    const cls = tops.length ? tops[tops.length - 1][1] : pub || 'Main';
+    const file = (pub || cls) + '.java';
     const dir = path.join(tmp, 'java', t.id);
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, cls + '.java'), src);
-    if (check(t.id, 'java', 'compile', run('javac', ['-encoding', 'UTF-8', '-d', '.', cls + '.java'], dir)))
+    fs.writeFileSync(path.join(dir, file), src);
+    if (check(t.id, 'java', 'compile', run('javac', ['-encoding', 'UTF-8', '-d', '.', file], dir)))
       check(t.id, 'java', 'run', run('java', ['-cp', '.', cls], dir));
   }
   if (!langs.length || langs.includes('cpp')) {

@@ -41,7 +41,7 @@
 
   // ---------------- progress store ----------------
   const KEY = 'dsa-progress-v1';
-  const store = Object.assign({ done: {}, quiz: {}, notes: {}, problems: {}, plan: {}, theme: 'dark', viz: { speed: 1 } }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+  const store = Object.assign({ done: {}, quiz: {}, review: {}, notes: {}, problems: {}, plan: {}, theme: 'dark', viz: { speed: 1 } }, JSON.parse(localStorage.getItem(KEY) || '{}'));
   const save = () => localStorage.setItem(KEY, JSON.stringify(store));
   document.documentElement.dataset.theme = store.theme;
 
@@ -466,6 +466,70 @@
   });
 
   // ================= QUIZ =================
+  function Question(q, label, onAnswer) {
+    const opts = h('div', 'q-opts');
+    const exp = h('div', { class: 'q-exp hidden', html: q.explain || '' });
+    q.options.forEach((o, oi) => opts.append(h('button', {
+      class: 'q-opt', html: o, onclick: () => {
+        if (opts.dataset.done) return;
+        opts.dataset.done = 1;
+        [...opts.children].forEach((b, i) => b.classList.add(i === q.answer ? 'right' : i === oi ? 'wrong' : 'dim'));
+        exp.classList.remove('hidden');
+        onAnswer(oi === q.answer);
+      },
+    })));
+    return h('div', 'q', h('div', { class: 'q-text', html: label + q.q }), opts, exp);
+  }
+
+  // ================= SPACED REVIEW =================
+  // A done topic comes back after 1, 3, 7, 21, then every 45 days. Any wrong answer resets it to 1 day.
+  const GAPS = [1, 3, 7, 21, 45], DAY = 864e5, PER_TOPIC = 2, MAX_TOPICS = 10;
+  const dayStart = (t) => new Date(t).setHours(0, 0, 0, 0);
+  function reviewOf(id) {
+    if (!store.review[id]) store.review[id] = { stage: 0, due: dayStart(typeof store.done[id] === 'number' ? store.done[id] : Date.now()) + DAY };
+    return store.review[id];
+  }
+  const reviewable = () => Object.keys(store.done).filter((id) => D.topics[id] && (D.topics[id].quiz || []).length);
+  const dueTopics = () => reviewable().filter((id) => reviewOf(id).due <= Date.now()).sort((a, b) => store.review[a].due - store.review[b].due);
+  function gradeReview(id, allRight) {
+    const r = reviewOf(id);
+    r.stage = allRight ? Math.min(r.stage + 1, GAPS.length - 1) : 0;
+    r.due = dayStart(Date.now()) + GAPS[r.stage] * DAY;
+  }
+
+  function pageReview() {
+    const due = dueTopics(), batch = due.slice(0, MAX_TOPICS);
+    if (!batch.length) {
+      const next = reviewable().map((id) => reviewOf(id).due).sort((a, b) => a - b)[0];
+      fill(main(), h('h1', null, '🔁 Review'), h('div', 'card', h('p', null, next
+        ? `Nothing due today. Next review: ${new Date(next).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}.`
+        : 'Finish a topic (pass its quiz or mark it done) and it comes back here for review the next day.'),
+        h('a', { class: 'btn ghost', href: '#/' }, '← Home')));
+      return;
+    }
+    const items = D.util.shuffle(batch.flatMap((id) => D.util.shuffle(D.topics[id].quiz).slice(0, PER_TOPIC).map((q) => ({ id, q }))));
+    const missed = new Set();
+    let answered = 0;
+    const status = h('div', 'quiz-score', `0 / ${items.length} answered`);
+    const finish = () => {
+      batch.forEach((id) => gradeReview(id, !missed.has(id)));
+      save(); refreshChrome();
+      fill(status,
+        h('p', null, h('b', null, `${batch.length - missed.size} / ${batch.length} topics solid`), missed.size ? ' — these come back tomorrow:' : ' — all pushed further out 🎉'),
+        missed.size ? h('div', 'tlist', [...missed].map((id) => topicLink(id))) : null,
+        due.length > batch.length ? h('button', { class: 'btn primary', onclick: pageReview }, `Next batch (${due.length - batch.length} more topics)`) : null,
+        h('a', { class: 'btn ghost', href: '#/' }, '← Home'));
+    };
+    fill(main(),
+      h('h1', null, '🔁 Review'),
+      h('p', 'muted', `${batch.length} topic${batch.length > 1 ? 's' : ''} due` + (due.length > batch.length ? ` (${due.length - batch.length} more after this)` : '') + '. Get every question on a topic right and it waits longer before coming back.'),
+      h('div', 'quiz', items.map(({ id, q }, i) => Question(q, `<b>Q${i + 1}.</b> <span class="muted small">${D.esc((topicMeta[id] || {}).title || id)}</span><br>`, (ok) => {
+        if (!ok) missed.add(id);
+        status.textContent = `${++answered} / ${items.length} answered`;
+        if (answered === items.length) finish();
+      })), status));
+    window.scrollTo(0, 0);
+  }
   function Quiz(topic) {
     const qs = topic.quiz || [];
     const box = h('div', 'quiz');
@@ -478,21 +542,10 @@
       if (right / qs.length >= 0.7 && !isDone(topic.id)) { store.done[topic.id] = Date.now(); refreshChrome(); }
       save();
     };
-    qs.forEach((q, qi) => {
-      const opts = h('div', 'q-opts');
-      const exp = h('div', { class: 'q-exp hidden', html: q.explain || '' });
-      q.options.forEach((o, oi) => opts.append(h('button', {
-        class: 'q-opt', html: o, onclick: (e) => {
-          if (opts.dataset.done) return;
-          opts.dataset.done = 1;
-          [...opts.children].forEach((b, i) => b.classList.add(i === q.answer ? 'right' : i === oi ? 'wrong' : 'dim'));
-          exp.classList.remove('hidden');
-          answered++; if (oi === q.answer) right++;
-          if (answered === qs.length) finish();
-        },
-      })));
-      box.append(h('div', 'q', h('div', { class: 'q-text', html: `<b>Q${qi + 1}.</b> ` + q.q }), opts, exp));
-    });
+    qs.forEach((q, qi) => box.append(Question(q, `<b>Q${qi + 1}.</b> `, (ok) => {
+      answered++; if (ok) right++;
+      if (answered === qs.length) finish();
+    })));
     const prev = store.quiz[topic.id];
     if (prev) score.textContent = `Best so far: ${prev.best} / ${prev.total}`;
     box.append(score, h('button', { class: 'btn ghost', onclick: (e) => e.target.closest('section').replaceChildren(h('h2', null, 'Quiz'), Quiz(topic)) }, '↺ Retry quiz'));
@@ -525,6 +578,7 @@
     const nextUp = day.topics.find((t) => !isDone(t)) || planOrder.find((t) => !isDone(t));
     const weak = Object.entries(store.quiz).filter(([, q]) => q.best / q.total < 0.7).map(([id]) => id);
     const missing = CUR.allTopics.filter((t) => !D.topics[t.id]).length;
+    const dueN = dueTopics().length;
     fill(main(), 
       h('div', 'hero',
         h('div', null, h('h1', null, 'Learn DSA, step by step'), h('p', 'muted', 'Lessons, pseudocode, interactive visualizers, code in 3 languages, quizzes and curated practice — fully offline.')),
@@ -534,6 +588,10 @@
           h('div', 'stat', h('b', null, avg + '%'), h('span', null, 'avg quiz best')))),
       h('div', 'progress-bar', h('div', { style: `width:${(100 * done) / total}%` })),
       missing ? h('div', 'callout warn', `${missing} topics have no content file loaded yet.`) : null,
+      dueN ? h('div', 'card today',
+        h('div', 'today-h', h('span', 'badge', '🔁 Review'), h('h2', null, `${dueN} topic${dueN > 1 ? 's' : ''} due`), h('span', 'muted', `≈ ${Math.ceil(Math.min(dueN, MAX_TOPICS) * PER_TOPIC * 0.5)} min`)),
+        h('p', 'muted', 'Quick questions from topics you finished, spaced out so they stick.'),
+        h('a', { class: 'btn primary', href: '#/review' }, 'Start review')) : null,
       h('div', 'card today',
         h('div', 'today-h', h('span', 'badge', 'Day ' + day.day), h('h2', null, day.title), h('span', 'muted', `≈ ${Math.round(mins(day.topics) / 6) / 10} h`)),
         h('p', null, day.goal),
@@ -681,6 +739,8 @@
 
   // ================= SIDEBAR / CHROME =================
   function sidebar() {
+    const n = dueTopics().length, rl = $('#review-link');
+    if (rl) rl.textContent = n ? `Review (${n})` : 'Review';
     const q = ($('#search') || {}).value || '';
     const list = $('#toc');
     const cur = location.hash.split('/')[2];
@@ -702,6 +762,7 @@
     if (page === 'topic' && arg) pageTopic(arg, sub);
     else if (page === 'plan') pagePlan();
     else if (page === 'cheatsheet') pageCheat();
+    else if (page === 'review') pageReview();
     else pageHome();
     sidebar();
     document.body.classList.remove('nav-open');

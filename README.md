@@ -1,5 +1,9 @@
 # DSA Studio
 
+[![check](https://github.com/AR6420/dsa-studio/actions/workflows/check.yml/badge.svg)](https://github.com/AR6420/dsa-studio/actions/workflows/check.yml)
+
+**Try it online: https://ar6420.github.io/dsa-studio/**
+
 DSA Studio is an offline course in data structures and algorithms. It covers 89 topics over a 21-day plan.
 
 Each topic has:
@@ -10,7 +14,12 @@ Each topic has:
 - a complexity table;
 - a quiz;
 - curated practice problems;
-- your own notes.
+- your own notes;
+- spaced-repetition review: finished topics come back as quick questions after 1, 3, 7, 21 and 45 days.
+
+![Topic overview: cheat card with idea, recipe, when to use, cost and pitfalls](docs/overview.png)
+
+![Dijkstra visualizer mid-run, with synced pseudocode, variables and a colour legend](docs/visualizer.png)
 
 ## Topic tabs
 
@@ -44,6 +53,7 @@ js/curriculum.js      chapters, topic order, 21-day plan
 js/app.js             router, pages, visualizer player, view renderers, quiz
 content/<unit>.js     topic content (lesson, viz, code, quiz, problems)
 tools/check.js        validator: node tools/check.js --all
+tools/compile.js      compiles and runs every Java / C++ snippet (CI runs both)
 AUTHORING.md          content contract (how to add / edit topics)
 ```
 
