@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DSA Studio — offline data structures & algorithms</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="css/app.css?v=4">
+</head>
+<body>
+  <button id="menu" class="btn">☰</button>
+  <div class="app">
+    <aside>
+      <a class="brand" href="#/">🧠 DSA Studio</a>
+      <div class="links"><a href="#/">Home</a><a href="#/plan">21-Day Plan</a><a href="#/cheatsheet">Cheat Sheet</a></div>
+      <input id="search" type="search" placeholder="Search topics…">
+      <nav id="toc"></nav>
+      <div class="foot">
+        <button id="theme" class="btn ghost">◐ Theme</button>
+        <button id="export" class="btn ghost">⤓ Backup</button>
+        <label class="btn ghost">⤒ Restore<input id="import" type="file" accept=".json" hidden></label>
+      </div>
+    </aside>
+    <main id="main"></main>
+  </div>
+
+  <script src="js/core.js"></script>
+  <script src="js/curriculum.js"></script>
+  <!-- content units (one file per unit; see js/curriculum.js) -->
+  <script src="content/foundations.js"></script>
+  <script src="content/arrays-a.js"></script>
+  <script src="content/arrays-b.js"></script>
+  <script src="content/searching.js"></script>
+  <script src="content/sorting-a.js"></script>
+  <script src="content/sorting-b.js"></script>
+  <script src="content/linked-lists.js"></script>
+  <script src="content/stacks-queues.js"></script>
+  <script src="content/hashing.js"></script>
+  <script src="content/backtracking.js"></script>
+  <script src="content/trees.js"></script>
+  <script src="content/heaps.js"></script>
+  <script src="content/advanced-ds.js"></script>
+  <script src="content/graphs.js"></script>
+  <script src="content/graphs-weighted-a.js"></script>
+  <script src="content/graphs-weighted-b.js"></script>
+  <script src="content/dp-a.js"></script>
+  <script src="content/dp-b.js"></script>
+  <script src="content/dp-c.js"></script>
+  <script src="content/greedy.js"></script>
+  <script src="content/strings.js"></script>
+  <script src="js/app.js?v=4"></script>
+</body>
+</html>
